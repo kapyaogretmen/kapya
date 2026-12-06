@@ -237,3 +237,5 @@ html, body {
   border: 2px solid #ffb4b4; color: #d84343; background: #fff;
   border-radius: 14px; padding: 12px;
 }
+
+#micLog { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; background: #f7f3fd; border-radius: 10px; padding: 8px; margin-top: 6px; min-height: 20px; }

@@ -97,6 +97,14 @@
       <label class="toggle"><input type="checkbox" id="subtitles"> Kapya'nın söylediklerini yazıyla göster</label>
       <div id="voiceInfo" class="muted"></div>
 
+      <h3>Mikrofon testi</h3>
+      <p class="muted">Ses tanıma çalışmıyorsa buradan dene ve çıkan yazının ekran görüntüsünü gönder.</p>
+      <div class="row">
+        <select id="micLang"><option value="en-US">İngilizce tanı</option><option value="tr-TR">Türkçe tanı</option></select>
+        <button id="micTest">🎤 Test et</button>
+      </div>
+      <pre id="micLog" class="muted"></pre>
+
       <h3>Deneme (çocuk yerine yaz)</h3>
       <div class="row">
         <input id="testInput" placeholder="ör. cat  /  köpek ingilizce ne?">
