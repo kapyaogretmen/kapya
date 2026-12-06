@@ -37,7 +37,18 @@ function lev(a, b) {
   return prev[n];
 }
 
-const sim = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+const sim0 = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+
+// Türkçe tanıyıcı İngilizce kelimeyi Türkçe yazımla verebilir ("kat", "elefınt"): sesçe anahtar
+export function phon(s) {
+  return s.toLowerCase()
+    .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, '').replace(/ö/g, 'o').replace(/ü/g, 'u')
+    .replace(/ph/g, 'f').replace(/th/g, 't').replace(/sh/g, 's').replace(/ch/g, 'c').replace(/ck/g, 'k')
+    .replace(/c/g, 'k').replace(/q/g, 'k').replace(/w/g, 'v').replace(/x/g, 'ks').replace(/j/g, 'c')
+    .replace(/ee|ea|ie/g, 'i').replace(/oo|ou/g, 'u').replace(/y/g, 'i')
+    .replace(/(.)\1+/g, '$1').replace(/e\b/g, '').replace(/[aeiou]/g, (v) => v);
+}
+const sim = (a, b) => Math.max(sim0(a, b), sim0(phon(a), phon(b)));
 
 export function judge(alternatives, targetEn) {
   const target = normalize(targetEn);

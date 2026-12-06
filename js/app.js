@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Kapya } from './character.js?v=8';
-import { Voice, Listener } from './voice.js?v=8';
-import { judge } from './match.js?v=8';
-import { Brain } from './brain.js?v=8';
-import { greeting } from './templates.js?v=8';
-import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=8';
-import { CATEGORIES, WORDS } from './words.js?v=8';
+import { Kapya } from './character.js?v=9';
+import { Voice, Listener } from './voice.js?v=9';
+import { judge } from './match.js?v=9';
+import { Brain } from './brain.js?v=9';
+import { greeting } from './templates.js?v=9';
+import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=9';
+import { CATEGORIES, WORDS } from './words.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 
@@ -174,18 +174,35 @@ async function listen(fromTap = false) {
   if (busy || !listener.supported) return;
   voice.stop();
   await voice.releaseAudio();
-  const lang = lesson.expect ? 'en-US' : 'tr-TR';
+  let lang = lesson.expect ? (settings.recLang || 'en-US') : 'tr-TR';
   setMic('listening');
   kapya.setState('listening');
   let t0 = performance.now();
   let res = await listener.listen(lang);
   let log = [...listener.log];
+  // bazı telefonlarda bir dilde mikrofon hiç açılmıyor → diğer dille dene, çalışanı hatırla
+  if (res.error === 'no-start') {
+    const other = lang === 'en-US' ? 'tr-TR' : 'en-US';
+    await new Promise((r) => setTimeout(r, 250));
+    res = await listener.listen(other);
+    log = [...log, `--- ${other} ile denendi ---`, ...listener.log];
+    if (res.error !== 'no-start' && lesson.expect) { settings.recLang = other; saveSettings(settings); }
+    lang = other;
+  }
   // Android: ses çaldıktan hemen sonra açılan tanıma bazen hiç dinlemeden kapanıyor → bir kez daha dene
-  if (!res.alternatives.length && res.error !== 'aborted' && res.error !== 'not-allowed' && performance.now() - t0 < 2500) {
+  if (!res.alternatives.length && !['aborted', 'not-allowed', 'no-start'].includes(res.error) && performance.now() - t0 < 2500) {
     await new Promise((r) => setTimeout(r, 300));
     t0 = performance.now();
     res = await listener.listen(lang);
     log = [...log, '--- tekrar denendi ---', ...listener.log];
+  }
+  if (res.error === 'no-start') {
+    lastListen = `Son ders dinlemesi (beklenen: ${lesson.expect?.en || '-'})\n` + log.join('\n');
+    $('micLog').textContent = lastListen;
+    setMic('idle'); kapya.setState('idle');
+    $('hint').textContent = 'Mikrofona dokun ve söyle!';
+    if (!fromTap) settings.autoListenBlocked = true;
+    return;
   }
   lastListen = `Son ders dinlemesi (beklenen: ${lesson.expect?.en || '-'})\n` + log.join('\n');
   $('micLog').textContent = lastListen;

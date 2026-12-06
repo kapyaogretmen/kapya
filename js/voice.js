@@ -3,7 +3,7 @@
 //   telaffuzla seslendirilir. Her seslendirme telefonda saklanır (aynı cümle tekrar kota harcamaz).
 // - Telefonun kendi sesi: ElevenLabs yoksa, kota biterse ya da hata olursa.
 // - Ses tanıma: telefonun kendi ses tanıması (Web Speech API).
-import { LipSync } from './lipsync.js?v=8';
+import { LipSync } from './lipsync.js?v=9';
 
 const synth = window.speechSynthesis;
 
@@ -337,7 +337,8 @@ export class Listener {
   get supported() { return !!this.SR; }
 
   // resolve: { alternatives: [metin...], error?: 'no-speech' | 'not-allowed' | 'network' | ... }
-  listen(lang, maxMs = 8000) {
+  // startMs: mikrofon bu sürede açılmazsa vazgeç (error: 'no-start')
+  listen(lang, maxMs = 8000, startMs = 3000) {
     return new Promise((resolve) => {
       this.log = [`başladı (${lang})`];
       if (!this.SR) { this.log.push('ses tanıma desteklenmiyor'); resolve({ alternatives: [], error: 'unsupported' }); return; }
@@ -358,10 +359,18 @@ export class Listener {
         finished = true;
         this.active = false;
         clearTimeout(timer);
+        clearTimeout(startTimer);
         this.log.push(`bitti: ${r.alternatives.length ? `"${r.alternatives[0]}"` : `sonuç yok${r.error ? ` (${r.error})` : ''}`}`);
         resolve(r);
       };
-      rec.onaudiostart = () => this.log.push(`${ts()} mikrofon açıldı`);
+      let opened = false;
+      const startTimer = setTimeout(() => {
+        if (opened || finished) return;
+        this.log.push(`${ts()} mikrofon açılmadı`);
+        finish({ alternatives: [], error: 'no-start' });
+        try { rec.abort(); } catch { /* */ }
+      }, startMs);
+      rec.onaudiostart = () => { opened = true; clearTimeout(startTimer); this.log.push(`${ts()} mikrofon açıldı`); };
       rec.onsoundstart = () => this.log.push(`${ts()} ses algılandı`);
       rec.onspeechstart = () => this.log.push(`${ts()} konuşma algılandı`);
       rec.onspeechend = () => this.log.push(`${ts()} konuşma bitti`);
