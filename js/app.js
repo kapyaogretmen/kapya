@@ -164,14 +164,15 @@ async function turn(ev) {
   await voice.speak(reply.say);
   busy = false;
   setMic('idle');
-  if (lesson.expect && settings.autoListen && silenceCount < 2) {
-    setTimeout(() => { if (!busy && !listener.active) listen(); }, 350);
+  if (lesson.expect && settings.autoListen && !settings.autoListenBlocked && silenceCount < 2) {
+    setTimeout(() => { if (!busy && !listener.active) listen(false); }, 600);
   }
 }
 
-async function listen() {
+async function listen(fromTap = false) {
   if (busy || !listener.supported) return;
   voice.stop();
+  await voice.releaseAudio();
   const lang = lesson.expect ? 'en-US' : 'tr-TR';
   setMic('listening');
   kapya.setState('listening');
@@ -180,12 +181,13 @@ async function listen() {
   kapya.setState('idle');
   if (res.error === 'aborted') return;
   if (res.error === 'not-allowed' || res.error === 'service-not-allowed') {
-    $('hint').textContent = 'Mikrofon izni gerekli (tarayıcı ayarları)';
+    // Android bazen dokunmadan açılan mikrofona izin vermiyor: çocuk dokunarak başlatsın
+    $('hint').textContent = fromTap ? 'Mikrofon izni gerekli (tarayıcı ayarları)' : 'Mikrofona dokun ve söyle!';
+    if (!fromTap) settings.autoListenBlocked = true;
     return;
   }
   if (res.error && res.error !== 'no-speech') {
-    // ağ/mikrofon sorunu: çocuğa "duyamadım" deme, sadece ipucu göster
-    $('hint').textContent = res.error === 'network' ? 'İnternet bağlantısı yok gibi' : 'Tekrar dokun ve söyle';
+    $('hint').textContent = res.error === 'network' ? 'İnternet ya da Google ses hizmeti sorunu' : `Tekrar dokun ve söyle (${res.error})`;
     return;
   }
   if (!res.alternatives.length) {
@@ -195,6 +197,7 @@ async function listen() {
     return;
   }
   silenceCount = 0;
+  if (settings.subtitles) $('hint').textContent = `Duydum: "${res.alternatives[0]}"`;
   await heard(res.alternatives);
 }
 
@@ -238,7 +241,7 @@ $('mic').addEventListener('click', () => {
   if (voice.speaking) { voice.stop(); busy = false; }
   if (busy) return;
   silenceCount = 0;
-  listen();
+  listen(true);
 });
 
 // ================================================================ başlangıç
@@ -361,6 +364,15 @@ $('testEl').onclick = async () => {
   voice.unlock();
   await voice.speak([{ lang: 'tr', text: 'Merhaba, ben Kapya öğretmen!' }, { lang: 'en', text: 'Hello!' }]);
   if (voice.notice) $('elStatus').textContent = voice.notice;
+};
+
+$('micTest').onclick = async () => {
+  const out = $('micLog');
+  out.textContent = 'Konuş... (Türkçe ya da İngilizce bir şey söyle)';
+  voice.stop();
+  await voice.releaseAudio();
+  const r = await listener.listen($('micLang').value);
+  out.textContent = listener.log.join('\n') + (r.alternatives.length ? `\n\nTüm tahminler: ${r.alternatives.join(' | ')}` : '');
 };
 
 $('autoListen').onchange = (e) => { settings.autoListen = e.target.checked; saveSettings(settings); };

@@ -186,6 +186,11 @@ class ElevenTTS {
   }
 
   level() { return this.current && this.lip ? this.lip.update() : null; }
+
+  // Android'de açık kalan ses motoru mikrofonun sesini engelleyebiliyor: dinlerken askıya al
+  async pause() {
+    if (this.ctx && this.ctx.state === 'running') { try { await this.ctx.suspend(); } catch { /* */ } }
+  }
 }
 
 // ------------------------------------------------------------------ ana ses sınıfı
@@ -238,6 +243,12 @@ export class Voice {
     if (synth) synth.cancel();
     this.el.stop();
     this.speaking = false;
+  }
+
+  // dinlemeden önce tüm sesleri sustur
+  async releaseAudio() {
+    if (synth) synth.cancel();
+    await this.el.pause();
   }
 
   // ağız için ses seviyesi (ElevenLabs çalarken gerçek ses analizi)
@@ -315,42 +326,67 @@ export class Listener {
     this.SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     this.rec = null;
     this.active = false;
+    this.log = [];            // son dinlemenin olayları (ebeveyn menüsündeki test için)
   }
 
   get supported() { return !!this.SR; }
 
-  listen(lang, maxMs = 7000) {
+  // resolve: { alternatives: [metin...], error?: 'no-speech' | 'not-allowed' | 'network' | ... }
+  listen(lang, maxMs = 8000) {
     return new Promise((resolve) => {
-      if (!this.SR) { resolve({ alternatives: [], error: 'unsupported' }); return; }
+      this.log = [`başladı (${lang})`];
+      if (!this.SR) { this.log.push('ses tanıma desteklenmiyor'); resolve({ alternatives: [], error: 'unsupported' }); return; }
       this.stop();
       const rec = new this.SR();
       this.rec = rec;
       rec.lang = lang;
-      rec.interimResults = false;
+      rec.interimResults = true;     // Android'de son sonuç bazen gelmiyor: ara sonuçları da yakala
       rec.maxAlternatives = 5;
       rec.continuous = false;
-      let result = null;
+      let finals = [];
+      let interim = '';
       let finished = false;
+      const t0 = performance.now();
+      const ts = () => `${((performance.now() - t0) / 1000).toFixed(1)} sn`;
       const finish = (r) => {
         if (finished) return;
         finished = true;
         this.active = false;
         clearTimeout(timer);
+        this.log.push(`bitti: ${r.alternatives.length ? `"${r.alternatives[0]}"` : `sonuç yok${r.error ? ` (${r.error})` : ''}`}`);
         resolve(r);
       };
+      rec.onaudiostart = () => this.log.push(`${ts()} mikrofon açıldı`);
+      rec.onsoundstart = () => this.log.push(`${ts()} ses algılandı`);
+      rec.onspeechstart = () => this.log.push(`${ts()} konuşma algılandı`);
+      rec.onspeechend = () => this.log.push(`${ts()} konuşma bitti`);
       rec.onresult = (e) => {
         const alts = [];
-        for (const res of e.results) for (const a of res) if (a.transcript) alts.push(a.transcript);
-        result = { alternatives: alts };
+        let fin = false;
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const res = e.results[i];
+          if (res.isFinal) { fin = true; for (const a of res) if (a.transcript) alts.push(a.transcript.trim()); }
+          else if (res[0]?.transcript) interim = res[0].transcript.trim();
+        }
+        if (fin) { finals = alts; this.log.push(`${ts()} sonuç: "${alts[0] || ''}"`); }
+        else if (interim) this.log.push(`${ts()} ara sonuç: "${interim}"`);
       };
-      rec.onerror = (e) => finish({ alternatives: [], error: e.error || 'error' });
-      rec.onend = () => finish(result || { alternatives: [], error: 'no-speech' });
+      rec.onerror = (e) => {
+        this.log.push(`${ts()} hata: ${e.error}`);
+        if (e.error === 'no-speech' && (finals.length || interim)) return; // sonuç varsa hatayı yok say
+        finish({ alternatives: finals.length ? finals : interim ? [interim] : [], error: e.error || 'error' });
+      };
+      rec.onend = () => {
+        const alts = finals.length ? finals : interim ? [interim] : [];
+        finish(alts.length ? { alternatives: alts } : { alternatives: [], error: 'no-speech' });
+      };
       const timer = setTimeout(() => { try { rec.stop(); } catch { /* */ } }, maxMs);
       try {
         rec.start();
         this.active = true;
       } catch (err) {
-        finish({ alternatives: [], error: String(err) });
+        this.log.push(`başlatılamadı: ${err}`);
+        finish({ alternatives: [], error: String(err.name || err) });
       }
     });
   }
