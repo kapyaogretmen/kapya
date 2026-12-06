@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#ffd7e8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Kapya Öğretmen</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header id="top">
+      <div id="stars"><span class="star">⭐</span><span id="starCount">0</span></div>
+      <div id="catChip"></div>
+      <button id="gear" aria-label="Ebeveyn menüsü (basılı tut)">⚙️</button>
+    </header>
+
+    <section id="stage">
+      <canvas id="scene"></canvas>
+      <div id="bubble" hidden></div>
+    </section>
+
+    <section id="cardWrap">
+      <div id="card" hidden>
+        <div id="pic"></div>
+        <div id="words">
+          <div id="en"></div>
+          <div id="tr"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer id="bottom">
+      <div id="hint">Mikrofona dokun ve konuş</div>
+      <button id="mic" aria-label="Konuş">
+        <svg viewBox="0 0 24 24" width="46" height="46"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.91V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.59a6 6 0 0 0 5-5.91Z"/></svg>
+      </button>
+    </footer>
+  </div>
+
+  <div id="fx"></div>
+
+  <div id="start">
+    <div class="startBox">
+      <div class="logo">Kapya<span>öğretmen</span></div>
+      <p>İngilizce kelimeler öğrenelim!</p>
+      <button id="startBtn">Başla ▶</button>
+      <small id="startNote"></small>
+    </div>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="panelBox">
+      <div class="panelHead">
+        <h2>Ebeveyn menüsü</h2>
+        <button id="closePanel" aria-label="Kapat">✕</button>
+      </div>
+
+      <h3>Groq API anahtarı</h3>
+      <p class="muted">Kapya'nın doğal konuşması için. Anahtar sadece bu cihazda saklanır. Boş bırakılırsa hazır cümlelerle çalışır.</p>
+      <div class="row">
+        <input id="keyInput" type="password" placeholder="gsk_..." autocomplete="off">
+        <button id="saveKey">Kaydet</button>
+      </div>
+      <div id="keyStatus" class="muted"></div>
+
+      <h3>ElevenLabs sesi (isteğe bağlı)</h3>
+      <p class="muted">Daha doğal bir ses için. Boş bırakılırsa telefonun kendi sesi kullanılır. Kota biterse telefonun sesine otomatik geçer. Söylenen her cümle telefonda saklanır, tekrarı kota harcamaz.</p>
+      <div class="row">
+        <input id="elKey" type="password" placeholder="ElevenLabs API anahtarı" autocomplete="off">
+        <button id="saveEl">Kaydet</button>
+      </div>
+      <div class="row">
+        <select id="elVoice"><option value="">Ses (önce anahtarı kaydet)</option></select>
+        <button id="testEl">Dinle</button>
+      </div>
+      <div class="row">
+        <select id="elMode">
+          <option value="all">Tüm konuşma ElevenLabs ile</option>
+          <option value="en">Sadece İngilizce kelimeler (kota çok az harcanır)</option>
+        </select>
+      </div>
+      <div id="elStatus" class="muted"></div>
+
+      <h3>Kategoriler</h3>
+      <div id="catList" class="chips"></div>
+
+      <h3>Ayarlar</h3>
+      <label class="toggle"><input type="checkbox" id="autoListen"> Kapya sorunca mikrofon kendiliğinden açılsın</label>
+      <label class="toggle"><input type="checkbox" id="subtitles"> Kapya'nın söylediklerini yazıyla göster</label>
+      <div id="voiceInfo" class="muted"></div>
+
+      <h3>Deneme (çocuk yerine yaz)</h3>
+      <div class="row">
+        <input id="testInput" placeholder="ör. cat  /  köpek ingilizce ne?">
+        <button id="testSend">Gönder</button>
+      </div>
+
+      <h3>Öğrenilen kelimeler <span id="learnedCount"></span></h3>
+      <div id="learned"></div>
+
+      <button id="resetBtn" class="danger">İlerlemeyi sıfırla</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
