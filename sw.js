@@ -1,5 +1,5 @@
 // Kapya çevrimdışı önbellek: uygulama dosyaları cihazda saklanır, Groq istekleri her zaman internetten gider.
-const CACHE = 'kapya-v6';
+const CACHE = 'kapya-v7';
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
   './js/app.js', './js/character.js', './js/voice.js', './js/match.js', './js/brain.js', './js/lesson.js', './js/words.js', './js/templates.js', './js/lipsync.js',
@@ -18,10 +18,10 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
   // önce ağ (güncellemeler hemen gelsin), ağ yoksa önbellek
   e.respondWith(
-    fetch(e.request).then((r) => {
+    fetch(e.request, { cache: 'no-cache' }).then((r) => {
       const copy = r.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy));
       return r;
-    }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))),
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))),
   );
 });
