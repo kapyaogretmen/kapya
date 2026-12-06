@@ -1,7 +1,7 @@
 // Kapya'nın "beyni": Groq ile doğal, değişken öğretmen cümleleri.
 // Groq yoksa ya da hata verirse hazır şablon cümlelerle çalışmaya devam eder.
-import { WORDS, BY_ID } from './words.js?v=7';
-import { templateReply } from './templates.js?v=7';
+import { WORDS, BY_ID } from './words.js?v=8';
+import { templateReply } from './templates.js?v=8';
 export { templateReply };
 
 const API = 'https://api.groq.com/openai/v1';

@@ -1,5 +1,5 @@
 // Ders akışı: hangi kelime öğretilecek, tekrar ne zaman sorulacak, ilerleme kaydı.
-import { WORDS, BY_ID, wordsIn } from './words.js?v=7';
+import { WORDS, BY_ID, wordsIn } from './words.js?v=8';
 
 const KEY = 'kapya.progress.v1';
 const SKEY = 'kapya.settings.v1';

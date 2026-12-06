@@ -3,7 +3,7 @@
 //   telaffuzla seslendirilir. Her seslendirme telefonda saklanır (aynı cümle tekrar kota harcamaz).
 // - Telefonun kendi sesi: ElevenLabs yoksa, kota biterse ya da hata olursa.
 // - Ses tanıma: telefonun kendi ses tanıması (Web Speech API).
-import { LipSync } from './lipsync.js?v=7';
+import { LipSync } from './lipsync.js?v=8';
 
 const synth = window.speechSynthesis;
 
@@ -169,6 +169,11 @@ class ElevenTTS {
 
   async play(arrayBuf) {
     this.ensureCtx();
+    if (this.ctx.state !== 'running') {
+      // dinleme için askıya alınmıştı: açılmasını bekle, açılmazsa telefon sesine düş
+      await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 1200))]).catch(() => {});
+      if (this.ctx.state !== 'running') throw new Error('ses motoru açılamadı');
+    }
     const audio = await this.ctx.decodeAudioData(arrayBuf);
     return new Promise((resolve) => {
       const src = this.ctx.createBufferSource();

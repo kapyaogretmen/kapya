@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Kapya } from './character.js?v=7';
-import { Voice, Listener } from './voice.js?v=7';
-import { judge } from './match.js?v=7';
-import { Brain } from './brain.js?v=7';
-import { greeting } from './templates.js?v=7';
-import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=7';
-import { CATEGORIES, WORDS } from './words.js?v=7';
+import { Kapya } from './character.js?v=8';
+import { Voice, Listener } from './voice.js?v=8';
+import { judge } from './match.js?v=8';
+import { Brain } from './brain.js?v=8';
+import { greeting } from './templates.js?v=8';
+import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=8';
+import { CATEGORIES, WORDS } from './words.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 
@@ -169,6 +169,7 @@ async function turn(ev) {
   }
 }
 
+let lastListen = '';
 async function listen(fromTap = false) {
   if (busy || !listener.supported) return;
   voice.stop();
@@ -176,7 +177,18 @@ async function listen(fromTap = false) {
   const lang = lesson.expect ? 'en-US' : 'tr-TR';
   setMic('listening');
   kapya.setState('listening');
-  const res = await listener.listen(lang);
+  let t0 = performance.now();
+  let res = await listener.listen(lang);
+  let log = [...listener.log];
+  // Android: ses çaldıktan hemen sonra açılan tanıma bazen hiç dinlemeden kapanıyor → bir kez daha dene
+  if (!res.alternatives.length && res.error !== 'aborted' && res.error !== 'not-allowed' && performance.now() - t0 < 2500) {
+    await new Promise((r) => setTimeout(r, 300));
+    t0 = performance.now();
+    res = await listener.listen(lang);
+    log = [...log, '--- tekrar denendi ---', ...listener.log];
+  }
+  lastListen = `Son ders dinlemesi (beklenen: ${lesson.expect?.en || '-'})\n` + log.join('\n');
+  $('micLog').textContent = lastListen;
   setMic('idle');
   kapya.setState('idle');
   if (res.error === 'aborted') return;
@@ -197,7 +209,7 @@ async function listen(fromTap = false) {
     return;
   }
   silenceCount = 0;
-  if (settings.subtitles) $('hint').textContent = `Duydum: "${res.alternatives[0]}"`;
+  $('hint').textContent = `Duydum: "${res.alternatives[0]}"`;
   await heard(res.alternatives);
 }
 
@@ -208,6 +220,7 @@ async function heard(alts) {
   if (exp) {
     lesson.attempts++;
     const j = judge(alts, exp.en);
+    $('micLog').textContent = lastListen + `\nTahminler: ${alts.join(' | ')}\nKarar: ${j.result} (${Number(j.score).toFixed(2)})`;
     if (j.result === 'correct' || (j.result === 'close' && lesson.attempts >= 2)) {
       progress.correct(exp.id);
       renderStars(true);
@@ -237,7 +250,7 @@ async function heard(alts) {
 
 $('mic').addEventListener('click', () => {
   if (!started) return;
-  if (listener.active) { listener.stop(); setMic('idle'); return; }
+  if (listener.active) { $('hint').textContent = 'Dinliyorum, söyle!'; return; }
   if (voice.speaking) { voice.stop(); busy = false; }
   if (busy) return;
   silenceCount = 0;
