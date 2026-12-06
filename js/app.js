@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Kapya } from './character.js';
-import { Voice, Listener } from './voice.js';
-import { judge } from './match.js';
-import { Brain } from './brain.js';
-import { greeting } from './templates.js';
-import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js';
-import { CATEGORIES, WORDS } from './words.js';
+import { Kapya } from './character.js?v=7';
+import { Voice, Listener } from './voice.js?v=7';
+import { judge } from './match.js?v=7';
+import { Brain } from './brain.js?v=7';
+import { greeting } from './templates.js?v=7';
+import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=7';
+import { CATEGORIES, WORDS } from './words.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 
@@ -369,10 +369,19 @@ $('testEl').onclick = async () => {
 $('micTest').onclick = async () => {
   const out = $('micLog');
   out.textContent = 'Konuş... (Türkçe ya da İngilizce bir şey söyle)';
-  voice.stop();
-  await voice.releaseAudio();
-  const r = await listener.listen($('micLang').value);
-  out.textContent = listener.log.join('\n') + (r.alternatives.length ? `\n\nTüm tahminler: ${r.alternatives.join(' | ')}` : '');
+  if (!listener.supported) { out.textContent = 'Bu tarayıcıda ses tanıma yok. Chrome ile aç.'; return; }
+  // olayları canlı göster
+  const live = setInterval(() => { out.textContent = 'Konuş...\n' + listener.log.join('\n'); }, 300);
+  try {
+    voice.stop();
+    await voice.releaseAudio();
+    const r = await listener.listen($('micLang').value);
+    clearInterval(live);
+    out.textContent = listener.log.join('\n') + (r.alternatives.length ? `\n\nTüm tahminler: ${r.alternatives.join(' | ')}` : '');
+  } catch (err) {
+    clearInterval(live);
+    out.textContent = 'Hata: ' + (err?.message || err) + '\n' + listener.log.join('\n');
+  }
 };
 
 $('autoListen').onchange = (e) => { settings.autoListen = e.target.checked; saveSettings(settings); };

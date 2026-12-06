@@ -3,7 +3,7 @@
 //   telaffuzla seslendirilir. Her seslendirme telefonda saklanır (aynı cümle tekrar kota harcamaz).
 // - Telefonun kendi sesi: ElevenLabs yoksa, kota biterse ya da hata olursa.
 // - Ses tanıma: telefonun kendi ses tanıması (Web Speech API).
-import { LipSync } from './lipsync.js';
+import { LipSync } from './lipsync.js?v=7';
 
 const synth = window.speechSynthesis;
 

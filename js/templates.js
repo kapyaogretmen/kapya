@@ -1,6 +1,6 @@
 // Groq yokken kullanılan, çeşitli ve doğal öğretmen cümleleri.
 // Son kullanılan kalıplar tekrar edilmez.
-import { BY_ID, WORDS } from './words.js';
+import { BY_ID, WORDS } from './words.js?v=7';
 
 const T = (text) => ({ lang: 'tr', text });
 const E = (text) => ({ lang: 'en', text });
