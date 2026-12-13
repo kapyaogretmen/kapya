@@ -1,8 +1,8 @@
 // Kapya çevrimdışı önbellek: uygulama dosyaları cihazda saklanır, Groq istekleri her zaman internetten gider.
-const CACHE = 'kapya-v9';
+const CACHE = 'kapya-v10';
 const FILES = [
   './', './index.html', './style.css', './manifest.webmanifest',
-  './js/app.js', './js/character.js', './js/voice.js', './js/match.js', './js/brain.js', './js/lesson.js', './js/words.js', './js/templates.js', './js/lipsync.js',
+  './js/app.js', './js/character.js', './js/voice.js', './js/match.js', './js/brain.js', './js/lesson.js', './js/words.js', './js/templates.js', './js/lipsync.js', './js/chat.js',
   './vendor/three.module.js', './vendor/three.core.js',
   './icons/icon-192.png', './icons/icon-512.png',
 ];

@@ -18,7 +18,7 @@
   <div id="app">
     <header id="top">
       <div id="stars"><span class="star">⭐</span><span id="starCount">0</span></div>
-      <div id="catChip"></div>
+      <button id="catChip" aria-label="Ders ya da sohbet"></button>
       <button id="gear" aria-label="Ebeveyn menüsü (basılı tut)">⚙️</button>
     </header>
 
@@ -50,8 +50,9 @@
   <div id="start">
     <div class="startBox">
       <div class="logo">Kapya<span>öğretmen</span></div>
-      <p>İngilizce kelimeler öğrenelim!</p>
-      <button id="startBtn">Başla ▶</button>
+      <p>Ne yapmak istersin?</p>
+      <button id="startBtn">Kelime öğrenelim ▶</button>
+      <button id="chatBtn">Sohbet edelim 💬</button>
       <small id="startNote"></small>
     </div>
   </div>
@@ -89,6 +90,15 @@
       </div>
       <div id="elStatus" class="muted"></div>
 
+      <h3>Mod</h3>
+      <div class="row">
+        <select id="modeSel">
+          <option value="lesson">📚 Kelime dersi</option>
+          <option value="chat">💬 Sohbet</option>
+        </select>
+      </div>
+      <p class="muted">Sohbet modunda Kapya ders yapmaz, çocukla Türkçe ve şefkatle konuşur. Kişisel bilgi sormaz, sır tutmayı önermez, zor bir şey duyarsa bir büyüğüne anlatmasını söyler. Doğal sohbet için Groq anahtarı gerekir; anahtar yoksa basit hazır cümlelerle konuşur. Üstteki çipe dokunarak da ders ve sohbet arasında geçilebilir.</p>
+
       <h3>Kategoriler</h3>
       <div id="catList" class="chips"></div>
 
@@ -97,7 +107,7 @@
       <label class="toggle"><input type="checkbox" id="subtitles"> Kapya'nın söylediklerini yazıyla göster</label>
       <div id="voiceInfo" class="muted"></div>
 
-      <h3>Mikrofon testi <small class="muted">(sürüm 9)</small></h3>
+      <h3>Mikrofon testi <small class="muted">(sürüm 10)</small></h3>
       <p class="muted">Ses tanıma çalışmıyorsa buradan dene ve çıkan yazının ekran görüntüsünü gönder.</p>
       <div class="row">
         <select id="micLang"><option value="en-US">İngilizce tanı</option><option value="tr-TR">Türkçe tanı</option></select>
@@ -118,6 +128,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>
