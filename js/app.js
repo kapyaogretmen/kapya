@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { Kapya } from './character.js?v=9';
-import { Voice, Listener } from './voice.js?v=9';
-import { judge } from './match.js?v=9';
-import { Brain } from './brain.js?v=9';
-import { greeting } from './templates.js?v=9';
-import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=9';
-import { CATEGORIES, WORDS } from './words.js?v=9';
+import { Kapya } from './character.js?v=10';
+import { Voice, Listener } from './voice.js?v=10';
+import { judge } from './match.js?v=10';
+import { Brain } from './brain.js?v=10';
+import { greeting } from './templates.js?v=10';
+import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=10';
+import { CATEGORIES, WORDS, BY_ID } from './words.js?v=10';
+import { Chat, chatGreeting } from './chat.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,6 +53,8 @@ const brain = new Brain();
 brain.setKey(settings.key);
 voice.configureEleven(settings.elevenKey, settings.elevenVoice, settings.elevenMode);
 
+const chat = new Chat(brain);
+let mode = settings.mode === 'chat' ? 'chat' : 'lesson';   // 'lesson' = kelime dersi, 'chat' = sohbet
 let busy = false;          // öğretmen düşünüyor/konuşuyor
 let turnId = 0;
 let silenceCount = 0;
@@ -67,6 +70,7 @@ function renderStars(bump = false) {
 }
 
 function renderCat() {
+  if (mode === 'chat') { $('catChip').textContent = '💬 Sohbet'; return; }
   const cats = settings.cats;
   $('catChip').textContent = cats.length === 1
     ? `${CATEGORIES[cats[0]].icon} ${CATEGORIES[cats[0]].tr}`
@@ -162,6 +166,7 @@ async function turn(ev) {
   renderBubble(reply.say);
   kapya.setEmotion(reply.emotion);
   await voice.speak(reply.say);
+  if (myTurn !== turnId) return;     // konuşurken mod değiştirildiyse
   busy = false;
   setMic('idle');
   if (lesson.expect && settings.autoListen && !settings.autoListenBlocked && silenceCount < 2) {
@@ -174,7 +179,7 @@ async function listen(fromTap = false) {
   if (busy || !listener.supported) return;
   voice.stop();
   await voice.releaseAudio();
-  let lang = lesson.expect ? (settings.recLang || 'en-US') : 'tr-TR';
+  let lang = mode === 'lesson' && lesson.expect ? (settings.recLang || 'en-US') : 'tr-TR';
   setMic('listening');
   kapya.setState('listening');
   let t0 = performance.now();
@@ -219,6 +224,11 @@ async function listen(fromTap = false) {
     $('hint').textContent = res.error === 'network' ? 'İnternet ya da Google ses hizmeti sorunu' : `Tekrar dokun ve söyle (${res.error})`;
     return;
   }
+  if (!res.alternatives.length && mode === 'chat') {
+    // sohbette ısrar etme: çocuk hazır olunca kendisi dokunur
+    $('hint').textContent = 'Konuşmak istersen mikrofona dokun';
+    return;
+  }
   if (!res.alternatives.length) {
     silenceCount++;
     if (silenceCount >= 2) { $('hint').textContent = 'Hazır olunca mikrofona dokun!'; return; }
@@ -227,7 +237,70 @@ async function listen(fromTap = false) {
   }
   silenceCount = 0;
   $('hint').textContent = `Duydum: "${res.alternatives[0]}"`;
-  await heard(res.alternatives);
+  if (mode === 'chat') await chatTurn(res.alternatives[0]);
+  else await heard(res.alternatives);
+}
+
+// ================================================================ sohbet modu
+async function chatTurn(text) {
+  busy = true;
+  turnId++;
+  const myTurn = turnId;
+  setMic('busy');
+  listener.stop();
+  kapya.setState('thinking');
+  const reply = await chat.reply(text);
+  if (myTurn !== turnId || mode !== 'chat') return;
+  await sayReply(reply);
+  if (myTurn !== turnId) return;
+  busy = false;
+  setMic('idle');
+  if (settings.autoListen && !settings.autoListenBlocked) {
+    setTimeout(() => { if (!busy && !listener.active && mode === 'chat') listen(false); }, 600);
+  }
+}
+
+async function sayReply(reply) {
+  if (reply.show && BY_ID[reply.show]) renderCard(BY_ID[reply.show]);
+  else if (mode === 'chat') $('card').hidden = true;
+  renderBubble(reply.say);
+  kapya.setEmotion(reply.emotion || 'happy');
+  await voice.speak(reply.say);
+}
+
+// mod değiştir ve Kapya'nın kısa bir girişle başlamasını sağla
+async function startMode(m, intro = true) {
+  mode = m;
+  settings.mode = m;
+  saveSettings(settings);
+  turnId++;
+  listener.stop();
+  voice.stop();
+  silenceCount = 0;
+  renderCat();
+  busy = true;
+  setMic('busy');
+  if (m === 'chat') {
+    lesson.expect = null;
+    $('card').hidden = true;
+    chat.reset();
+    await sayReply({ say: intro ? chatGreeting() : [{ lang: 'tr', text: 'Hadi biraz sohbet edelim! Ne anlatmak istersin?' }], emotion: 'happy' });
+    busy = false;
+    setMic('idle');
+    if (settings.autoListen && !settings.autoListenBlocked) setTimeout(() => { if (!busy && !listener.active && mode === 'chat') listen(false); }, 600);
+  } else {
+    if (intro) {
+      kapya.setEmotion('happy');
+      const hello = greeting(progress.stars);
+      renderBubble(hello);
+      await voice.speak(hello);
+    } else {
+      await sayReply({ say: [{ lang: 'tr', text: 'Hadi şimdi kelime oyunu oynayalım!' }], emotion: 'happy' });
+    }
+    busy = false;
+    const nx = lesson.next();
+    await turn({ type: 'teach', next: nx.word.id });
+  }
 }
 
 async function heard(alts) {
@@ -275,20 +348,19 @@ $('mic').addEventListener('click', () => {
 });
 
 // ================================================================ başlangıç
-$('startBtn').addEventListener('click', async () => {
+function begin(m) {
   voice.unlock();
   $('start').remove();
   started = true;
-  // her açılışta sıcak bir tanıtım: adı, İngilizce öğretmeni olduğu
-  busy = true;
-  setMic('busy');
-  kapya.setEmotion('happy');
-  const hello = greeting(progress.stars);
-  renderBubble(hello);
-  await voice.speak(hello);
+  startMode(m, true);
+}
+$('startBtn').addEventListener('click', () => begin('lesson'));
+$('chatBtn').addEventListener('click', () => begin('chat'));
+// üstteki çipe dokununca ders ↔ sohbet
+$('catChip').addEventListener('click', () => {
+  if (!started) return;
   busy = false;
-  const nx = lesson.next();
-  await turn({ type: 'teach', next: nx.word.id });
+  startMode(mode === 'chat' ? 'lesson' : 'chat', false);
 });
 if (!listener.supported) {
   $('startNote').textContent = 'Bu tarayıcı ses tanımayı desteklemiyor. Android\'de Chrome ile açın.';
@@ -314,6 +386,7 @@ function openPanel() {
   $('elKey').value = settings.elevenKey;
   $('elMode').value = settings.elevenMode;
   refreshEleven();
+  $('modeSel').value = mode;
   $('autoListen').checked = settings.autoListen;
   $('subtitles').checked = settings.subtitles;
   const vi = voice.info();
@@ -414,6 +487,12 @@ $('micTest').onclick = async () => {
   }
 };
 
+$('modeSel').onchange = (e) => {
+  $('panel').hidden = true;
+  if (!started) { settings.mode = e.target.value; saveSettings(settings); return; }
+  busy = false;
+  startMode(e.target.value, false);
+};
 $('autoListen').onchange = (e) => { settings.autoListen = e.target.checked; saveSettings(settings); };
 $('subtitles').onchange = (e) => { settings.subtitles = e.target.checked; saveSettings(settings); if (!e.target.checked) $('bubble').hidden = true; };
 $('testSend').onclick = async () => {
@@ -421,8 +500,9 @@ $('testSend').onclick = async () => {
   if (!t || busy) return;
   $('testInput').value = '';
   $('panel').hidden = true;
-  if (!started) { $('startBtn').click(); return; }
-  await heard([t]);
+  if (!started) { begin(mode); return; }
+  if (mode === 'chat') await chatTurn(t);
+  else await heard([t]);
 };
 $('resetBtn').onclick = () => {
   if (!confirm('Tüm yıldızlar ve öğrenilen kelimeler silinsin mi?')) return;
