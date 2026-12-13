@@ -1,7 +1,7 @@
 // Kapya'nın "beyni": Groq ile doğal, değişken öğretmen cümleleri.
 // Groq yoksa ya da hata verirse hazır şablon cümlelerle çalışmaya devam eder.
-import { WORDS, BY_ID } from './words.js?v=10';
-import { templateReply } from './templates.js?v=10';
+import { WORDS, BY_ID } from './words.js?v=11';
+import { templateReply } from './templates.js?v=11';
 export { templateReply };
 
 const API = 'https://api.groq.com/openai/v1';
@@ -82,6 +82,7 @@ export class Brain {
     this.model = null;
     this.history = [];
     this.lastError = '';
+    this.badModels = new Set();
   }
 
   setKey(k) { this.key = (k || '').trim(); this.model = null; }
@@ -92,8 +93,38 @@ export class Brain {
     const r = await fetch(`${API}/models`, { headers: { Authorization: `Bearer ${this.key}` } });
     if (!r.ok) throw new Error(`Groq modelleri alınamadı (${r.status})`);
     const ids = (await r.json()).data.map((m) => m.id).filter((id) => !SKIP.test(id));
-    this.model = PREFERRED.find((m) => ids.includes(m)) || ids[0];
+    const ok = ids.filter((id) => !this.badModels.has(id));
+    this.model = PREFERRED.find((m) => ok.includes(m)) || ok[0] || ids[0];
     return this.model;
+  }
+
+  // Groq'a istek: düşünen modellerde (gpt-oss, qwen) düşünmeyi kısıtla, boş cevapta bir kez daha dene
+  async complete(messages, temperature = 0.9) {
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const model = await this._pickModel();
+      const body = { model, messages, temperature, max_tokens: 1200, response_format: { type: 'json_object' } };
+      if (/gpt-oss/.test(model)) body.reasoning_effort = 'low';
+      if (/qwen/.test(model)) body.reasoning_format = 'hidden';
+      const send = () => fetch(`${API}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      let r = await send();
+      if (r.status === 400) { // json modu ya da ek ayar desteklenmiyor
+        delete body.response_format; delete body.reasoning_effort; delete body.reasoning_format;
+        r = await send();
+      }
+      if (r.status === 404 || r.status === 400) { this.badModels.add(model); this.model = null; }
+      if (r.status === 429) { lastErr = new Error('Groq kotası/limit doldu (429)'); await new Promise((s) => setTimeout(s, 1500)); continue; }
+      if (!r.ok) { lastErr = new Error(`Groq ${r.status}: ${(await r.text()).slice(0, 160)}`); continue; }
+      const text = (await r.json()).choices?.[0]?.message?.content || '';
+      if (text.trim()) return text;
+      lastErr = new Error(`${model} boş cevap verdi`);
+      this.badModels.add(model); this.model = null;   // başka modelle dene
+    }
+    throw lastErr || new Error('Groq cevap vermedi');
   }
 
   _describe(ev) {
@@ -126,26 +157,9 @@ export class Brain {
   async reply(ev) {
     if (!this.key) return templateReply(ev);
     try {
-      const model = await this._pickModel();
       const user = { role: 'user', content: this._describe(ev) };
       const messages = [{ role: 'system', content: SYSTEM }, ...this.history.slice(-10), user];
-      const body = { model, messages, temperature: 0.95, max_tokens: 450, response_format: { type: 'json_object' } };
-      let r = await fetch(`${API}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (r.status === 400) { // bazı modeller json modunu desteklemiyor
-        delete body.response_format;
-        r = await fetch(`${API}/chat/completions`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-      }
-      if (r.status === 404) this.model = null;
-      if (!r.ok) throw new Error(`Groq ${r.status}: ${(await r.text()).slice(0, 160)}`);
-      const text = (await r.json()).choices[0].message.content || '';
+      const text = await this.complete(messages, 0.95);
       const out = this._validate(parseJson(text), ev);
       this.history.push(user, { role: 'assistant', content: JSON.stringify(out) });
       this.lastError = '';

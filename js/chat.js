@@ -1,7 +1,7 @@
 // Sohbet modu: Kapya 4 yaşındaki bir çocukla ders yapmadan, şefkatle sohbet eder.
 // Groq varsa doğal konuşur; yoksa ya da hata olursa güvenli hazır cümlelerle devam eder.
 // Her cevap çocuğa söylenmeden önce güvenlik süzgecinden geçer.
-import { WORDS, BY_ID } from './words.js?v=10';
+import { WORDS, BY_ID } from './words.js?v=11';
 
 const API = 'https://api.groq.com/openai/v1';
 const WORD_LIST = WORDS.map((w) => `${w.id}=${w.tr}`).join(', ');
@@ -15,7 +15,10 @@ DİL:
 - Deyim, mecaz, ironi, alay, iğneleme, şaka yollu korkutma KULLANMA. Soyut ve karmaşık ifadelerden kaçın.
 - Önce çocuğun söylediğini duyduğunu göster (kısaca yansıt: "Parkta kaydıraktan kaydın demek!"), sonra karşılık ver.
 - En fazla BİR soru sor. Her cevapta soru sormak zorunda değilsin. Soru sorarsan basit olsun, istersen seçenek ver: "Kırmızı mı, mavi mi?"
-- Aynı kalıpları tekrar etme; doğal, sıcak, oyunbaz bir anaokulu öğretmeni gibi konuş.
+- Aynı kalıpları ve AYNI SORULARI tekrar etme. "En sevdiğin hayvan/renk ne?" gibi klişe sorulara takılma.
+  Sorunu çocuğun az önce söylediğine bağla: o bir şey anlattıysa onunla ilgili merak et, ayrıntı sor, hayal kur.
+  Bazen hiç soru sorma: kendinden küçük bir şey anlat, minik bir masal başlat, bir tekerleme söyle ya da bir hayal oyunu öner.
+- Doğal, sıcak, oyunbaz bir anaokulu öğretmeni gibi konuş.
 - Emoji, yıldız (*), parantez kullanma. Sayıları yazıyla yaz.
 
 DUYGULAR:
@@ -100,15 +103,50 @@ const UNCLEAR = [
   [T('Tam duyamadım canım, bir daha söyler misin?')],
   [T('Hımm, kaçırdım galiba. Bir daha anlatır mısın?')],
 ];
+// Groq yokken: çocuğun söylediğindeki konuya göre cevap, sorular tükenene kadar tekrar yok
+const TOPICS = [
+  [/kedi|k[oö]pek|ku[sş]|bal[ıi]k|tav[sş]an|hayvan|aslan|fil|at[ıi]m|inek|kelebek|kurba[gğ]a/i, [
+    [T('Hayvanları ben de çok severim!'), T('O ne ses çıkarıyor, bana gösterir misin?')],
+    [T('Ne tatlı bir hayvan!'), T('Sence o en çok ne yemeyi sever?')],
+    [T('Vay canına!'), T('Bir günlüğüne o hayvan olsan ne yapardın?')],
+  ]],
+  [/park|kayd[ıi]rak|sal[ıi]ncak|bah[cç]e|d[ıi][sş]ar[ıi]|kum/i, [
+    [T('Dışarıda oynamak çok eğlenceli!'), T('En hızlı nerede koştun?')],
+    [T('Ne güzel, hava almışsın!'), T('Orada hangi renkleri gördün?')],
+  ]],
+  [/oyuncak|bebek|araba|lego|top|oyun|boya|resim|[cç]iz/i, [
+    [T('Ooo, çok güzel bir oyun gibi!'), T('Nasıl oynanıyor, bana anlatır mısın?')],
+    [T('Bayıldım!'), T('Bir dahaki sefere ne yapmak istersin?')],
+    [T('Ne kadar yaratıcısın!'), T('Onun bir adı var mı?')],
+  ]],
+  [/yemek|yedim|elma|muz|[cç]orba|makarna|pasta|kek|s[uü]t|kahvalt/i, [
+    [T('Hımm, afiyet olsun!'), T('Tadı nasıldı, tatlı mı tuzlu mu?')],
+    [T('Ne güzel, karnın doymuş!'), T('Sen mutfakta yardım etmeyi sever misin?')],
+  ]],
+  [/anne|baba|abla|abi|karde[sş]|dede|nine|babaanne|anneanne|teyze|amca/i, [
+    [T('Ne güzel, ailenle vakit geçirmişsin.'), T('Birlikte en çok ne yapmayı seversiniz?')],
+    [T('Onlar seni çok seviyor.'), T('Bugün onlara sarıldın mı?')],
+  ]],
+  [/mutlu|sevindim|g[uü]zel|e[gğ]lendim|harika/i, [
+    [T('Senin mutlu olmana çok sevindim!'), T('Seni en çok ne güldürdü?')],
+    [T('İşte bu! Yüzün gülüyordur şimdi.'), T('Hadi birlikte bir dans edelim mi?')],
+  ]],
+];
 const REFLECT = [
   [T('Ne güzel anlattın!'), T('Sonra ne oldu?')],
   [T('Vay, çok ilginç!'), T('Bana biraz daha anlatır mısın?')],
-  [T('Seni dinlemek çok güzel.'), T('Bugün en çok neyi sevdin?')],
-  [T('Aa, öyle mi? Harika!'), T('Bir hayvan olsaydın hangisi olurdun?')],
-  [T('Çok tatlısın!'), T('Hadi bir oyun düşünelim: sen bir kuş olsan nereye uçardın?')],
-  [T('Ne güzel!'), T('Senin en sevdiğin oyuncak hangisi?')],
-  [T('Anladım canım.'), T('Bugün dışarıda hava nasıldı, güneşli mi yağmurlu mu?')],
-  [T('Bunu duymak çok güzel!'), T('Sence kediler ne düşünür?')],
+  [T('Seni dinlemek çok güzel.')],
+  [T('Aa, öyle mi? Harika!')],
+  [T('Bir oyun oynayalım mı?'), T('Ben bir hayvan sesi çıkarayım, sen bil: Mööö!')],
+  [T('Sana minik bir masal anlatayım.'), T('Bir zamanlar uçmayı çok seven küçük bir bulut varmış.'), T('Sence bulut nereye uçmuş?')],
+  [T('Hadi bir tekerleme söyleyelim:'), T('Bir iki üç, kedicik güç!'), T('Sen de söyle!')],
+  [T('Anladım canım.'), T('Bugün dışarıda hava nasıldı?')],
+  [T('Bunu duymak çok güzel!'), T('Sence kediler rüya görür mü?')],
+  [T('Ben bugün gökyüzündeki bulutları saydım.'), T('Biri tavşana benziyordu!')],
+  [T('Biliyor musun, filler hortumlarıyla su içer.'), T('Sen hiç fil gördün mü?')],
+  [T('Bir sihirli değneğin olsaydı ne yapardın?')],
+  [T('Çok tatlısın!'), T('Sen bir kuş olsan nereye uçardın?')],
+  [T('Hadi birlikte derin bir nefes alalım.'), T('Şimdi de bir balon gibi üfleyelim!')],
 ];
 
 export function chatGreeting() {
@@ -123,6 +161,9 @@ export function chatTemplate(text) {
   const t = (text || '').trim();
   if (!t || t.length < 2) return { say: pick('unclear', UNCLEAR), emotion: 'thinking', show: null };
   if (CARE.test(t)) return { say: pick('care', CARE_REPLIES), emotion: 'sad', show: null };
+  for (const [re, list] of TOPICS) {
+    if (re.test(t)) return { say: pick(`topic-${re.source.slice(0, 12)}`, list), emotion: 'happy', show: null };
+  }
   return { say: pick('reflect', REFLECT), emotion: 'happy', show: null };
 }
 
@@ -132,6 +173,7 @@ export class Chat {
     this.brain = brain;        // Groq anahtarı ve model seçimi ortak
     this.history = [];
     this.turns = 0;
+    this.source = '';
   }
 
   reset() { this.history = []; this.turns = 0; }
@@ -139,33 +181,38 @@ export class Chat {
   async reply(text) {
     this.turns++;
     const care = CARE.test(text || '');
-    if (!this.brain.key) return chatTemplate(text);
+    if (!this.brain.key) { this.source = 'hazır cümle (Groq anahtarı yok)'; return chatTemplate(text); }
     try {
-      const model = await this.brain._pickModel();
       const notes = [];
       if (care) notes.push('[DİKKAT] Çocuk zor ya da üzücü bir şey söylemiş olabilir: sakin ve şefkatli ol, bir büyüğüne anlatmasını öner.');
       if (this.turns > 0 && this.turns % 20 === 0) notes.push('[NOT] Sohbet uzun sürdü: nazikçe biraz ara verip oyun oynamayı ya da ailesiyle vakit geçirmeyi öner.');
+      const asked = this.recentQuestions();
+      if (asked.length) notes.push(`[NOT] Daha önce sorduğun sorular, bunları ve benzerlerini TEKRAR SORMA: ${asked.join(' | ')}`);
       const user = { role: 'user', content: `${notes.join('\n')}${notes.length ? '\n' : ''}Çocuk: "${(text || '').slice(0, 300)}"` };
-      const messages = [{ role: 'system', content: SYSTEM }, ...this.history.slice(-12), user];
-      const body = { model, messages, temperature: 0.8, max_tokens: 300, response_format: { type: 'json_object' } };
-      const send = () => fetch(`${API}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${this.brain.key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      let r = await send();
-      if (r.status === 400) { delete body.response_format; r = await send(); }
-      if (r.status === 404) this.brain.model = null;
-      if (!r.ok) throw new Error(`Groq ${r.status}: ${(await r.text()).slice(0, 160)}`);
-      const out = this._validate(parseJson((await r.json()).choices[0].message.content || ''), text, care);
+      const messages = [{ role: 'system', content: SYSTEM }, ...this.history.slice(-16), user];
+      const raw = await this.brain.complete(messages, 0.9);
+      const parsed = parseJson(raw);
+      if (!parsed) throw new Error(`cevap okunamadı: ${raw.slice(0, 80)}`);
+      const out = this._validate(parsed, text, care);
       this.history.push(user, { role: 'assistant', content: JSON.stringify(out) });
       this.brain.lastError = '';
+      this.source = `Groq ✓ (${this.brain.model})`;
       return out;
     } catch (e) {
       this.brain.lastError = String(e.message || e);
+      this.source = `hazır cümle (Groq hatası: ${this.brain.lastError})`;
       console.warn('Groq hatası (sohbet), hazır cümle kullanılıyor:', e);
       return chatTemplate(text);
     }
+  }
+
+  // önceki cevaplardaki soru cümleleri
+  recentQuestions() {
+    const out = [];
+    for (const m of this.history.filter((x) => x.role === 'assistant')) {
+      try { for (const p of JSON.parse(m.content).say || []) if (p.text.includes('?')) out.push(p.text); } catch { /* */ }
+    }
+    return out.slice(-12);
   }
 
   _validate(o, text, care) {

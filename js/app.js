@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { Kapya } from './character.js?v=10';
-import { Voice, Listener } from './voice.js?v=10';
-import { judge } from './match.js?v=10';
-import { Brain } from './brain.js?v=10';
-import { greeting } from './templates.js?v=10';
-import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=10';
-import { CATEGORIES, WORDS, BY_ID } from './words.js?v=10';
-import { Chat, chatGreeting } from './chat.js?v=10';
+import { Kapya } from './character.js?v=11';
+import { Voice, Listener } from './voice.js?v=11';
+import { judge } from './match.js?v=11';
+import { Brain } from './brain.js?v=11';
+import { greeting } from './templates.js?v=11';
+import { Lesson, Progress, loadSettings, saveSettings } from './lesson.js?v=11';
+import { CATEGORIES, WORDS, BY_ID } from './words.js?v=11';
+import { Chat, chatGreeting } from './chat.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 
@@ -387,6 +387,7 @@ function openPanel() {
   $('elMode').value = settings.elevenMode;
   refreshEleven();
   $('modeSel').value = mode;
+  $('chatStatus').textContent = chat.source ? `Son sohbet cevabı: ${chat.source}` : '';
   $('autoListen').checked = settings.autoListen;
   $('subtitles').checked = settings.subtitles;
   const vi = voice.info();
